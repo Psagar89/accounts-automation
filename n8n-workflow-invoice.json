@@ -1,0 +1,170 @@
+{
+  "name": "InvoiceFlow - Invoice Inbox",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoice-new",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1111111-1111-4111-8111-111111111111",
+      "name": "1. Invoice Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "a1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json || {};\nconst items = Array.isArray(b.items) ? b.items.filter(i => i && i.name && (+i.qty||0) > 0) : [];\nif (!items.length) throw new Error('Invoice me koi item nahi');\nconst sub = items.reduce((s,i) => s + (+i.rate||0)*(+i.qty||1), 0);\nconst tax = Math.round(sub * (+b.gstPercent||0)/100);\nconst due = new Date(b.dueDate || Date.now());\nconst inv = {\n  billNo: String(b.billNo || 'INV-000'),\n  invoiceDate: String(b.invoiceDate || new Date().toISOString().slice(0,10)),\n  dueDate: due.toISOString().slice(0,10),\n  client: String(b.client || ''),\n  phone: String(b.phone || ''),\n  email: String(b.email || ''),\n  items: items.map(i => `${i.name} x${i.qty||1} @Rs.${i.rate}`).join(', '),\n  subtotal: sub, tax, total: sub + tax,\n  notes: String(b.notes || ''),\n  status: 'SENT', paidDate: '', reminderStage: '0'\n};\nreturn [{ json: inv }];"
+      },
+      "id": "a2222222-2222-4222-8222-222222222222",
+      "name": "2. Validate & Build Invoice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "billNo": "={{ $json.billNo }}",
+            "invoiceDate": "={{ $json.invoiceDate }}",
+            "dueDate": "={{ $json.dueDate }}",
+            "client": "={{ $json.client }}",
+            "phone": "={{ $json.phone }}",
+            "email": "={{ $json.email }}",
+            "items": "={{ $json.items }}",
+            "subtotal": "={{ $json.subtotal }}",
+            "tax": "={{ $json.tax }}",
+            "total": "={{ $json.total }}",
+            "notes": "={{ $json.notes }}",
+            "status": "={{ $json.status }}",
+            "paidDate": "={{ $json.paidDate }}",
+            "reminderStage": "={{ $json.reminderStage }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "a3333333-3333-4333-8333-333333333333",
+      "name": "3. Save to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        700,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "📄 New Invoice saved\nBill: {{ $json.billNo }} | {{ $json.client }}\nAmount: Rs.{{ $json.total }} | Due: {{ $json.dueDate }}",
+        "additionalFields": {}
+      },
+      "id": "a4444444-4444-4444-8444-444444444444",
+      "name": "4. Notify Team",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        930,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ok:true, billNo:$json.billNo, total:$json.total}) }}",
+        "options": {}
+      },
+      "id": "a5555555-5555-4555-8555-555555555555",
+      "name": "5. Reply OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Invoice Webhook": {
+      "main": [
+        [
+          {
+            "node": "2. Validate & Build Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Validate & Build Invoice": {
+      "main": [
+        [
+          {
+            "node": "3. Save to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Save to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "4. Notify Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Notify Team": {
+      "main": [
+        [
+          {
+            "node": "5. Reply OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

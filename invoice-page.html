@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InvoiceFlow — Invoice + Auto Reminders</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#eef2ff;color:#111827;min-height:100vh}
+  header{background:linear-gradient(135deg,#1e3a8a,#4f46e5);color:#fff;padding:17px 16px}
+  header h1{font-size:20px}
+  header p{font-size:12.5px;opacity:.85;margin-top:3px}
+  .wrap{max-width:920px;margin:0 auto;padding:14px 14px 40px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1.5px solid #c7d2fe;border-radius:18px;padding:17px;box-shadow:0 6px 20px rgba(30,58,138,.08)}
+  .panel h2{font-size:16px;margin-bottom:10px;color:#1e3a8a}
+  label{display:block;font-size:12.5px;font-weight:700;color:#374151;margin:10px 0 5px}
+  input,textarea,select{width:100%;border:1.5px solid #d1d5db;border-radius:10px;padding:11px 12px;font-size:15px;font-family:inherit;outline:none}
+  input:focus,textarea:focus,select:focus{border-color:#4f46e5}
+  textarea{min-height:60px;resize:vertical}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .itemrow{display:grid;grid-template-columns:1fr 62px 82px 34px;gap:6px;margin-bottom:6px;align-items:center}
+  .itemrow input{padding:9px 10px;font-size:13.5px}
+  .del{background:#fee2e2;color:#b91c1c;border:none;border-radius:9px;height:38px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
+  .btn{display:block;width:100%;border:none;border-radius:11px;padding:13px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;margin-top:10px}
+  .btn-p{background:#4f46e5;color:#fff}.btn-g{background:#e0e7ff;color:#1e3a8a}
+  .btn-s{background:#16a34a;color:#fff}.btn:active{transform:scale(.98)}
+  .hint{font-size:11.5px;color:#6b7280;margin-top:5px;line-height:1.5}
+  .preview{background:#111827;color:#f9fafb;border-radius:14px;padding:17px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.65;white-space:pre-wrap;min-height:200px}
+  .bigtotal{font-size:22px;color:#a5b4fc;font-weight:900;margin-top:8px}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  .tbl th,.tbl td{text-align:left;padding:8px 6px;border-bottom:1px solid #e5e7eb}
+  .tbl th{color:#6b7280;font-size:11px;text-transform:uppercase}
+  .pill{display:inline-block;font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 9px}
+  .p-draft{background:#f3f4f6;color:#4b5563}.p-sent{background:#dbeafe;color:#1d4ed8}.p-paid{background:#dcfce7;color:#166534}.p-overdue{background:#fee2e2;color:#b91c1c}
+  .toprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+  .demo{font-size:12px;background:#fef3c7;color:#92400e;padding:8px 11px;border-radius:9px;margin-bottom:10px;line-height:1.5}
+  #savedMsg{font-size:12.5px;color:#166534;font-weight:700;min-height:17px;margin-top:7px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📄 InvoiceFlow <span style="font-size:12px;opacity:.8">by PS Empire Studio</span></h1>
+  <p>Invoice banao → Google Sheet me save → client ko Telegram + WhatsApp par auto reminders 💬</p>
+</header>
+<div class="wrap">
+  <div class="demo" id="demoTag" style="display:none">🧪 Demo mode — n8n webhook lagane par invoice Sheet me save hoga aur reminders auto chalenge.</div>
+  <div class="grid">
+    <section class="panel">
+      <h2>✍️ Naya invoice</h2>
+      <div class="row">
+        <div><label>Bill No.</label><input id="billNo" value="INV-001"></div>
+        <div><label>Invoice date</label><input id="invDate" type="date"></div>
+      </div>
+      <div class="row">
+        <div><label>Due date</label><input id="dueDate" type="date"></div>
+        <div><label>GST %</label><input id="gst" type="number" value="18" min="0" max="28"></div>
+      </div>
+      <label>Client name</label>
+      <input id="client" placeholder="e.g. Sharma Traders">
+      <div class="row">
+        <div><label>Client phone (WhatsApp/Telegram)</label><input id="phone" placeholder="98XXXXXXXX" maxlength="15"></div>
+        <div><label>Client email</label><input id="email" placeholder="client@example.com"></div>
+      </div>
+      <label>Items</label>
+      <div id="items"></div>
+      <button class="btn btn-g" onclick="addItem()">+ Item jodo</button>
+      <label>Notes (optional)</label>
+      <textarea id="notes" placeholder="Payment UPI detail, thanks note…"></textarea>
+      <button class="btn btn-p" onclick="saveInvoice()">💾 Save Invoice (Sheet me bhejo)</button>
+      <div id="savedMsg"></div>
+      <p class="hint">Reminder schedule: due se <b>3 din pehle</b> → <b>due din</b> → <b>3 din baad</b> (overdue). Sab auto Telegram + WhatsApp par.</p>
+    </section>
+
+    <section class="panel">
+      <div class="toprow"><h2>🧾 Live preview</h2><span id="statusPill" class="pill p-draft">DRAFT</span></div>
+      <div class="preview" id="preview"></div>
+      <div class="bigtotal" id="bigTotal">₹0</div>
+      <h2 style="margin-top:16px">📋 Is browser ke invoices</h2>
+      <table class="tbl"><thead><tr><th>Bill</th><th>Client</th><th>Amount</th><th>Due</th></tr></thead><tbody id="list"></tbody></table>
+      <p class="hint">Demo me data isi browser me rehta hai (localStorage). Live mode me Google Sheet + n8n se chalega.</p>
+    </section>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============ CONFIG — n8n Invoice Inbox Production URL (README dekho) ============ */
+var INVOICE_WEBHOOK = "PASTE_N8N_INVOICE_WEBHOOK_URL";
+/* ================================================================================ */
+var DEMO = INVOICE_WEBHOOK.indexOf("PASTE_") === 0;
+if(DEMO) document.getElementById("demoTag").style.display="block";
+
+var today = new Date().toISOString().slice(0,10);
+document.getElementById("invDate").value = today;
+var d = new Date(); d.setDate(d.getDate()+7);
+document.getElementById("dueDate").value = d.toISOString().slice(0,10);
+
+var itemRows = [
+  {name:"Website design", qty:1, rate:15000},
+  {name:"SEO content (5 blogs)", qty:5, rate:2000}
+];
+function renderItems(){
+  document.getElementById("items").innerHTML = itemRows.map(function(it,i){
+    return '<div class="itemrow"><input value="'+it.name+'" placeholder="Item" oninput="itemRows['+i+'].name=this.value">' +
+      '<input type="number" min="1" value="'+it.qty+'" oninput="itemRows['+i+'].qty=+this.value">' +
+      '<input type="number" min="0" value="'+it.rate+'" oninput="itemRows['+i+'].rate=+this.value">' +
+      '<button class="del" onclick="delItem('+i+')">×</button></div>';
+  }).join("") + '<div class="hint" style="display:flex;justify-content:space-between"><span>Item</span><span>Qty</span><span>Rate ₹</span><span> </span></div>';
+}
+function addItem(){ itemRows.push({name:"",qty:1,rate:0}); renderItems(); }
+function delItem(i){ if(itemRows.length>1){ itemRows.splice(i,1); renderItems(); } }
+function calc(){
+  var items=itemRows.filter(function(i){return i.name && i.qty>0;});
+  var sub=items.reduce(function(s,i){return s+i.qty*i.rate;},0);
+  var gst=+(document.getElementById("gst").value||0);
+  var tax=Math.round(sub*gst/100);
+  return {items:items,sub:sub,tax:tax,total:sub+tax,gst:gst};
+}
+function refresh(){
+  var c=calc();
+  var lines=c.items.map(function(i){ return String(i.qty).padStart(2)+" x "+String(i.rate).padStart(7)+"  "+i.name; }).join("\n");
+  var txt = "  INVOICE  " + (document.getElementById("billNo").value||"INV-001") + "\n" +
+    "Date: " + document.getElementById("invDate").value + "   Due: " + document.getElementById("dueDate").value + "\n" +
+    "Bill to: " + (document.getElementById("client").value||"—") + "\n" +
+    "--------------------------------\n" + lines + "\n--------------------------------\n" +
+    "Subtotal : Rs." + c.sub + "\nGST (" + c.gst + "%) : Rs." + c.tax + "\n" +
+    "TOTAL    : Rs." + c.total;
+  document.getElementById("preview").textContent=txt;
+  document.getElementById("bigTotal").textContent="₹"+c.total;
+}
+["billNo","invDate","dueDate","gst","client"].forEach(function(id){ document.getElementById(id).addEventListener("input",refresh); });
+function loadList(){
+  var arr=[]; try{ arr=JSON.parse(localStorage.getItem("iflow_invoices")||"[]"); }catch(e){}
+  document.getElementById("list").innerHTML = arr.length ? arr.slice().reverse().map(function(inv){
+    return '<tr><td><b>'+inv.billNo+'</b></td><td>'+inv.client+'</td><td>₹'+inv.total+'</td><td>'+inv.dueDate+'</td></tr>';
+  }).join("") : '<tr><td colspan="4" style="color:#9ca3af;text-align:center;padding:18px">Abhi koi invoice nahi</td></tr>';
+}
+function saveInvoice(){
+  var c=calc(), msg=document.getElementById("savedMsg");
+  if(!document.getElementById("client").value.trim() || !c.items.length){ msg.style.color="#b91c1c"; msg.textContent="Client aur kam se kam 1 item jaroori hai."; return; }
+  var inv={billNo:document.getElementById("billNo").value.trim()||"INV-001",invoiceDate:document.getElementById("invDate").value,dueDate:document.getElementById("dueDate").value,
+    client:document.getElementById("client").value.trim(),phone:document.getElementById("phone").value.trim(),email:document.getElementById("email").value.trim(),
+    items:c.items.map(function(i){return {name:i.name,qty:i.qty,rate:i.rate};}),gstPercent:c.gst,subtotal:c.sub,tax:c.tax,total:c.total,notes:document.getElementById("notes").value.trim(),status:"SENT"};
+  if(DEMO){
+    var arr=[]; try{ arr=JSON.parse(localStorage.getItem("iflow_invoices")||"[]"); }catch(e){}
+    arr.push(inv); try{ localStorage.setItem("iflow_invoices",JSON.stringify(arr)); }catch(e){}
+    msg.style.color="#166534"; msg.textContent="✅ Demo: Invoice save ho gaya! (n8n lagane par Sheet me jayega)";
+    loadList(); document.getElementById("billNo").value="INV-"+(arr.length+1).toString().padStart(3,"0"); refresh();
+    return;
+  }
+  msg.textContent="Google Sheet me bhej rahe hain…";
+  var ctrl=new AbortController(), tm=setTimeout(function(){ctrl.abort();},10000);
+  fetch(INVOICE_WEBHOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(inv),signal:ctrl.signal})
+    .then(function(r){return r.json();})
+    .then(function(){ clearTimeout(tm); msg.style.color="#166534"; msg.textContent="✅ Invoice Sheet me save! Reminders auto chalenge (3 din pehle / due din / 3 din baad).";
+      document.getElementById("billNo").value="INV-"+String(Date.now()).slice(-4); refresh(); })
+    .catch(function(){ clearTimeout(tm); msg.style.color="#b91c1c"; msg.textContent="❌ Webhook fail — n8n URL check karo."; });
+}
+renderItems(); refresh(); loadList();
+</script>
+</body>
+</html>

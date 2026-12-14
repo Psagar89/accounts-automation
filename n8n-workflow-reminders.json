@@ -1,0 +1,190 @@
+{
+  "name": "InvoiceFlow - Reminder Engine (Daily 9 AM)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "b1111111-1111-4111-8111-111111111111",
+      "name": "1. Daily 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "0"
+        },
+        "range": "A1:N1000",
+        "options": {}
+      },
+      "id": "b2222222-2222-4222-8222-222222222222",
+      "name": "2. Read Invoices Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        470,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map(i => i.json);\nconst now = new Date(); now.setHours(0,0,0,0);\nconst due = [];\nrows.forEach(r => {\n  if (String(r.status||'').toUpperCase() === 'PAID') return;\n  const d = new Date(r.dueDate); d.setHours(0,0,0,0);\n  const days = Math.round((d - now) / 86400000);\n  let stage = '', label = '';\n  if (days === -3) { stage='overdue'; label='⚠️ 3 din overdue — abhi payment follow up karo'; }\n  else if (days === 0) { stage='due'; label='📅 Aaj due hai — client ko yaad dilao'; }\n  else if (days === 3) { stage='pre'; label='🔔 Due me 3 din bache hain'; }\n  if (stage && String(r.reminderStage||'') !== stage) due.push({ ...r, days, stage, label });\n});\nif (!due.length) return [];\nreturn due.map(r => ({ json: r }));"
+      },
+      "id": "b3333333-3333-4333-8333-333333333333",
+      "name": "3. Find Due Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.label }}\n🧾 {{ $json.billNo }} — {{ $json.client }}\n💰 Rs.{{ $json.total }} | Due: {{ $json.dueDate }}\n📞 {{ $json.phone }}",
+        "additionalFields": {}
+      },
+      "id": "b4444444-4444-4444-8444-444444444444",
+      "name": "4. Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        930,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_PHONE_NUMBER_ID/messages",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({messaging_product:'whatsapp',to:$json.phone,type:'template',template:{name:'invoice_reminder',language:{code:'en'},components:[{type:'body',parameters:[{type:'text',text:$json.client},{type:'text',text:$json.billNo},{type:'text',text:String($json.total)},{type:'text',text:$json.dueDate}]}]}}) }}",
+        "options": {}
+      },
+      "id": "b5555555-5555-4555-8555-555555555555",
+      "name": "5. WhatsApp (Cloud API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        300
+      ],
+      "notesInFlow": "WhatsApp Cloud API — pehle Meta approval chahiye. Telegram branch turant chalega."
+    },
+    {
+      "parameters": {
+        "respondWith": "noResponse",
+        "options": {}
+      },
+      "id": "b6666666-6666-4666-8666-666666666666",
+      "name": "6. Done",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1390,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Daily 9 AM": {
+      "main": [
+        [
+          {
+            "node": "2. Read Invoices Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Read Invoices Sheet": {
+      "main": [
+        [
+          {
+            "node": "3. Find Due Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Find Due Reminders": {
+      "main": [
+        [
+          {
+            "node": "4. Telegram Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "5. WhatsApp (Cloud API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "6. Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. WhatsApp (Cloud API)": {
+      "main": [
+        [
+          {
+            "node": "6. Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
