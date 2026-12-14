@@ -1,0 +1,136 @@
+{
+  "name": "Pro Console - Bank Statement OCR (Gemini Vision)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ocr-statement",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d1111111-1111-4111-8111-111111111111",
+      "name": "1. OCR Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "d1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {};\nif (!b.base64) throw new Error('File base64 nahi mila');\nreturn [{ json: {\n  prompt: \"Indian bank statement ya expense bill ka image/PDF hai. Har transaction ke liye JSON array nikaalo: [{date:'DD/MM/YYYY',desc:'text',amount:number(+credit/-debit),type:'INCOME'/'EXPENSE',cat:'Salary/Rent/Food/Fuel/Utilities/Transfer/Other'}]. Sirf JSON return karo, koi explanation nahi.\",\n  base64: String(b.base64).split(',').pop(),\n  fileName: String(b.fileName||'statement'), clientId: String(b.clientId||'')\n} }];"
+      },
+      "id": "d2222222-2222-4222-8222-222222222222",
+      "name": "2. Build Vision Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_GEMINI_API_KEY",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({contents:[{parts:[{text:$json.prompt},{inline_data:{mime_type:'application/pdf',data:$json.base64}}]}]}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d3333333-3333-4333-8333-333333333333",
+      "name": "3. Gemini Vision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $('1. OCR Webhook').first().json.body || {};\nconst ai = $input.first().json;\nlet txt = ai.candidates?.[0]?.content?.parts?.[0]?.text || ai.response?.text || JSON.stringify(ai);\ntxt = String(txt).replace(/^```json\\s*/i,'').replace(/```$/,'').trim();\nlet rows = [];\ntry { rows = JSON.parse(txt); if(!Array.isArray(rows)) rows = rows.transactions || []; } catch(e) {}\nrows = rows.map(r => ({ date:String(r.date||''), desc:String(r.desc||''), amount:Number(r.amount)||0,\n  type:String(r.type||(Number(r.amount)>0?'INCOME':'EXPENSE')), cat:String(r.cat||'Other') }));\nreturn [{ json: { transactions: rows, clientId: String(b.clientId||''), fileName: String(b.fileName||'') } }];"
+      },
+      "id": "d4444444-4444-4444-8444-444444444444",
+      "name": "4. Parse Transactions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        930,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({transactions:$json.transactions,clientId:$json.clientId}) }}",
+        "options": {}
+      },
+      "id": "d5555555-5555-4555-8555-555555555555",
+      "name": "5. Reply to Console",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. OCR Webhook": {
+      "main": [
+        [
+          {
+            "node": "2. Build Vision Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Build Vision Prompt": {
+      "main": [
+        [
+          {
+            "node": "3. Gemini Vision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Gemini Vision": {
+      "main": [
+        [
+          {
+            "node": "4. Parse Transactions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Parse Transactions": {
+      "main": [
+        [
+          {
+            "node": "5. Reply to Console",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

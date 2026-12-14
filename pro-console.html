@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PS Empire Studio — Accounting AI Console</title>
+<link rel="manifest" href="pro-manifest.json">
+<meta name="theme-color" content="#0f172a">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{--bg:#0f172a;--panel:#16213b;--panel2:#1e293b;--line:#334155;--txt:#f1f5f9;--mut:#94a3b8;--acc:#818cf8;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--wa:#22c55e}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);height:100vh;display:flex;overflow:hidden}
+  /* LOGIN */
+  #login{position:fixed;inset:0;z-index:100;background:radial-gradient(120% 90% at 50% 0%,#312e81,#0f172a 65%);display:flex;align-items:center;justify-content:center;padding:18px}
+  .loginbox{width:100%;max-width:390px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:22px;padding:30px 24px;backdrop-filter:blur(10px)}
+  .loginbox h1{font-size:23px;margin-bottom:4px}.loginbox p{font-size:13px;color:var(--mut);margin-bottom:18px;line-height:1.5}
+  .loginbox label{font-size:12px;font-weight:700;color:var(--mut);display:block;margin:12px 0 5px}
+  .loginbox input,.loginbox select{width:100%;background:rgba(0,0,0,.35);border:1.5px solid var(--line);border-radius:10px;padding:12px;color:#fff;font-size:15px;font-family:inherit;outline:none}
+  .loginbox button{width:100%;background:linear-gradient(90deg,#4f46e5,#7c3aed);color:#fff;border:none;border-radius:11px;padding:14px;font-size:15px;font-weight:800;margin-top:18px;cursor:pointer;font-family:inherit}
+  .loginerr{color:var(--bad);font-size:12px;min-height:16px;margin-top:8px}
+  .demohint{font-size:11px;color:var(--mut);margin-top:14px;text-align:center;line-height:1.5}
+  /* SHELL */
+  #shell{display:none;width:100%;height:100%}
+  .side{width:236px;flex:none;background:#0b1222;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;overflow-y:auto}
+  .brand{font-size:15px;font-weight:900;letter-spacing:.4px;padding:6px 10px 16px;color:#fff}
+  .brand small{display:block;font-size:10px;color:var(--mut);font-weight:600;letter-spacing:1.5px;margin-top:2px}
+  .navbtn{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;color:var(--mut);padding:11px 12px;border-radius:10px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;text-align:left;margin-bottom:3px}
+  .navbtn:hover{background:rgba(255,255,255,.06);color:#fff}.navbtn.on{background:#312e81;color:#fff}
+  .navbtn .ic{font-size:17px;width:20px;text-align:center}
+  .sidefoot{margin-top:auto;padding:10px;border-top:1px solid var(--line);font-size:11px;color:var(--mut);line-height:1.6}
+  .sidefoot b{color:var(--acc)}
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .top{height:62px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px;background:#111a30}
+  .top h2{font-size:17px;flex:none}
+  .clientpick{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .clientpick select{background:#1e293b;border:1px solid var(--line);color:#fff;border-radius:9px;padding:8px 11px;font-size:13px;font-family:inherit;max-width:190px}
+  .rolebadge{font-size:11px;font-weight:800;border-radius:999px;padding:5px 10px;background:#312e81;color:#c7d2fe}
+  .avatar{width:34px;height:34px;border-radius:50%;background:#7c3aed;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px}
+  .content{flex:1;overflow-y:auto;padding:18px}
+  .page{display:none}.page.on{display:block}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:11px;margin-bottom:16px}
+  @media(max-width:1050px){.cards{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px}
+  .kpi small{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.8px}
+  .kpi b{display:block;font-size:25px;margin-top:6px}
+  .kpi .sub{font-size:11px;color:var(--mut);margin-top:4px}
+  .two{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+  @media(max-width:900px){.two{grid-template-columns:1fr}.side{width:66px}.side .lbl{display:none}.brand{font-size:10px;text-align:center}.navbtn{justify-content:center}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .panel h3{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--mut);font-size:10.5px;text-transform:uppercase;letter-spacing:.6px}
+  .pill{font-size:10px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .p-ok{background:rgba(74,222,128,.15);color:var(--ok)}.p-warn{background:rgba(251,191,36,.15);color:var(--warn)}.p-bad{background:rgba(248,113,113,.15);color:var(--bad)}.p-mut{background:rgba(148,163,184,.15);color:var(--mut)}
+  .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;border-radius:99px}
+  .btn{border:none;border-radius:9px;padding:9px 13px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;color:#fff}
+  .btn.p{background:#4f46e5}.btn.wa{background:var(--wa)}.btn.g{background:var(--panel2);border:1px solid var(--line);color:var(--txt)}
+  .btn:active{transform:scale(.97)}
+  label{font-size:12px;font-weight:700;color:var(--mut);display:block;margin:10px 0 5px}
+  input,textarea,select{width:100%;background:rgba(0,0,0,.3);border:1.5px solid var(--line);border-radius:9px;padding:10px 11px;color:#fff;font-size:14px;font-family:inherit;outline:none}
+  input:focus,textarea:focus{border-color:var(--acc)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .hint{font-size:11px;color:var(--mut);line-height:1.55;margin-top:6px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{background:var(--panel2);border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:6px 11px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .chip.on{background:#312e81;color:#fff;border-color:#6366f1}
+  /* CHAT */
+  .chatbox{height:calc(100vh - 210px);min-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:6px 2px}
+  .msg{max-width:82%;padding:11px 13px;border-radius:14px;font-size:13.5px;line-height:1.6;white-space:pre-wrap}
+  .msg.u{align-self:flex-end;background:#4f46e5;border-bottom-right-radius:4px}
+  .msg.a{align-self:flex-start;background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:4px}
+  .msg.a b{color:var(--acc)}
+  .chatinput{display:flex;gap:7px;margin-top:9px}
+  .chatinput input{flex:1;border-radius:999px}
+  .grounded{font-size:10px;color:var(--ok);margin-top:5px}
+  /* PLANS */
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media(max-width:800px){.plans{grid-template-columns:1fr}}
+  .plan{background:var(--panel);border:1.5px solid var(--line);border-radius:16px;padding:17px}
+  .plan.hot{border-color:#6366f1;box-shadow:0 0 0 2px rgba(99,102,241,.25)}
+  .plan b{font-size:20px}.plan ul{list-style:none;margin:12px 0;font-size:12.5px;line-height:1.9;color:var(--mut)}
+  .plan ul li:before{content:"✓ ";color:var(--ok);font-weight:900}
+  .plan .price{font-size:27px;font-weight:900;color:var(--acc);margin:8px 0}
+  .toast{position:fixed;right:16px;bottom:16px;background:#166534;color:#fff;padding:12px 17px;border-radius:11px;font-size:13px;font-weight:700;z-index:200;opacity:0;pointer-events:none;transition:.3s;max-width:320px}
+  .toast.on{opacity:1}
+  .empty{color:var(--mut);text-align:center;padding:26px;font-size:13px}
+  .filebox{border:2px dashed var(--line);border-radius:13px;padding:24px;text-align:center;color:var(--mut);font-size:13px;cursor:pointer}
+  .filebox:hover{border-color:var(--acc);color:var(--txt)}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="loginbox">
+    <h1>🔐 PS Empire Studio</h1>
+    <p>Accounting AI Console — secure access</p>
+    <label>Role / भूमिका</label>
+    <select id="loginRole"><option value="accountant">Accountant (पूरा access)</option><option value="client">Client (सिर्फ अपने docs)</option></select>
+    <label>Access PIN</label>
+    <input id="loginPin" type="password" placeholder="Demo PIN: 1234" maxlength="8">
+    <button onclick="doLogin()">Login →</button>
+    <div class="loginerr" id="loginErr"></div>
+    <p class="demohint">Demo: accountant role के साथ PIN <b>1234</b> डालो। Real production me yahan OAuth / email-OTP hota hai (README dekho)।</p>
+  </div>
+</div>
+
+<!-- SHELL -->
+<div id="shell">
+  <aside class="side">
+    <div class="brand">PS EMPIRE STUDIO<small>ACCOUNTING AI CONSOLE</small></div>
+    <button class="navbtn on" data-page="dash" onclick="go('dash')"><span class="ic">📊</span><span class="lbl">Overview</span></button>
+    <button class="navbtn" data-page="clients" onclick="go('clients')"><span class="ic">👥</span><span class="lbl">Clients</span></button>
+    <button class="navbtn" data-page="invoices" onclick="go('invoices')"><span class="ic">📄</span><span class="lbl">Invoices</span></button>
+    <button class="navbtn" data-page="bank" onclick="go('bank')"><span class="ic">🏦</span><span class="lbl">Bank / OCR</span></button>
+    <button class="navbtn" data-page="compliance" onclick="go('compliance')"><span class="ic">📅</span><span class="lbl">Compliance</span></button>
+    <button class="navbtn" data-page="docs" onclick="go('docs')"><span class="ic">📎</span><span class="lbl">Documents</span></button>
+    <button class="navbtn" data-page="ai" onclick="go('ai')"><span class="ic">🤖</span><span class="lbl">AI Assistant</span></button>
+    <button class="navbtn" data-page="billing" onclick="go('billing')"><span class="ic">💳</span><span class="lbl">Plans & Billing</span></button>
+    <button class="navbtn" data-page="audit" onclick="go('audit')"><span class="ic">📜</span><span class="lbl">Audit log</span></button>
+    <div class="sidefoot">v2.0 PRO · <b id="planTag">Free trial</b><br><span id="footRole"></span></div>
+  </aside>
+
+  <div class="main">
+    <div class="top">
+      <h2 id="pageTitle">Overview</h2>
+      <div class="clientpick">
+        <select id="clientSel" onchange="switchClient()"></select>
+        <span class="rolebadge" id="roleBadge">ACCOUNTANT</span>
+        <div class="avatar" id="avatar">PS</div>
+      </div>
+    </div>
+    <div class="content">
+
+      <!-- DASH -->
+      <section class="page on" id="p-dash">
+        <div class="cards" id="kpis"></div>
+        <div class="two">
+          <div class="panel"><h3>📈 Monthly cashflow</h3><div id="cashChart"></div></div>
+          <div class="panel"><h3>⏰ Aage wali deadlines</h3><div id="deadMini"></div></div>
+        </div>
+        <div class="panel"><h3>🧾 Recent invoices</h3><div id="recentInv"></div></div>
+      </section>
+
+      <!-- CLIENTS -->
+      <section class="page" id="p-clients">
+        <div class="panel"><h3>👥 Clients <button class="btn p" style="margin-left:auto" onclick="addClient()">+ Add client</button></h3>
+          <table><thead><tr><th>Client</th><th>Phone</th><th>Plan</th><th>Invoices</th><th>Outstanding</th></tr></thead><tbody id="clientTable"></tbody></table>
+          <p class="hint">Har client ka data alag hai. Client role sirf apna client dekh sakta hai.</p>
+        </div>
+      </section>
+
+      <!-- INVOICES -->
+      <section class="page" id="p-invoices">
+        <div class="two">
+          <div class="panel"><h3>✍️ Naya invoice</h3>
+            <div class="row"><div><label>Bill no.</label><input id="iBill"></div><div><label>Due date</label><input id="iDue" type="date"></div></div>
+            <label>Description</label><input id="iDesc" placeholder="SEO service, website design…">
+            <div class="row"><div><label>Amount ₹</label><input id="iAmt" type="number"></div><div><label>GST %</label><input id="iGst" type="number" value="18"></div></div>
+            <button class="btn p" style="margin-top:12px;width:100%" onclick="addInvoice()">Save invoice</button>
+          </div>
+          <div class="panel"><h3>📋 Invoice list</h3><div id="invTable"></div></div>
+        </div>
+      </section>
+
+      <!-- BANK -->
+      <section class="page" id="p-bank">
+        <div class="two">
+          <div class="panel"><h3>🏦 Statement import (CSV / PDF / image)</h3>
+            <label for="fInput" class="filebox">📁 File drop karo ya tap karke choose karo<br><small>CSV turant parse · PDF/photo → Gemini Vision OCR (n8n)</small></label>
+            <input id="fInput" type="file" accept=".csv,.txt,.pdf,image/*" onchange="handleFile(event)">
+            <div id="bankResult" class="hint" style="margin-top:12px"></div>
+            <div class="chips" style="margin-top:12px">
+              <button class="chip" onclick="seedTxns()">Sample data dikhao</button>
+              <button class="chip" onclick="loadTxns()">Transactions refresh karo</button>
+            </div>
+          </div>
+          <div class="panel"><h3>📊 Month summary</h3><div id="bankStats"></div><h3 style="margin-top:14px">Recent transactions</h3><div id="txnTable"></div></div>
+        </div>
+      </section>
+
+      <!-- COMPLIANCE -->
+      <section class="page" id="p-compliance">
+        <div class="panel"><h3>📅 Deadline tracker — obligations</h3><table><thead><tr><th>Item</th><th>Due date</th><th>Status</th><th>Action</th></tr></thead><tbody id="deadTable"></tbody></table>
+        <p class="hint">n8n roz subah 8 baje 3 din pehle / 1 din pehle / due din Telegram + WhatsApp alert bhejta hai (README module 3)।</p></div>
+      </section>
+
+      <!-- DOCS -->
+      <section class="page" id="p-docs">
+        <div class="panel"><h3>📎 Document vault — WhatsApp par bhejo</h3>
+          <div class="plans" id="docGrid"></div>
+          <p class="hint">Demo me wa.me link se text/share hota hai. Production me n8n WhatsApp Cloud API se asli PDF file bheji jati hai (workflow: n8n-workflow-docsend.json)।</p>
+        </div>
+      </section>
+
+      <!-- AI -->
+      <section class="page" id="p-ai">
+        <div class="panel">
+          <h3>🤖 AI Assistant <span class="pill p-ok" style="margin-left:auto">⚡ client data se grounded</span></h3>
+          <div class="chips" id="aiChips"></div>
+          <div class="chatbox" id="chat"></div>
+          <div class="chatinput"><input id="aiQ" placeholder="Jaise: mere client ka kitna outstanding hai?" onkeydown="if(event.key==='Enter')aiAsk()"><button class="btn p" onclick="aiAsk()">Send ↑</button></div>
+          <p class="hint" id="aiMode">Demo mode: jawab isi client ke data se nikalta hai. Production me n8n + Gemini (n8n-workflow-query-pro.json) se aur deep jawab.</p>
+        </div>
+      </section>
+
+      <!-- BILLING -->
+      <section class="page" id="p-billing">
+        <div class="panel"><h3>💳 Plans & Billing</h3><div class="plans" id="planGrid"></div>
+          <p class="hint">Razorpay checkout production me lagta hai (workflow: n8n-workflow-billing.json webhook se subscription Sheet me update + Telegram alert)। Demo me plan select karke dekho.</p>
+        </div>
+      </section>
+
+      <!-- AUDIT -->
+      <section class="page" id="p-audit">
+        <div class="panel"><h3>📜 Audit log — kaam ki poori history</h3><div id="auditList"></div></div>
+      </section>
+
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============ CONFIG ============ */
+var OCR_WEBHOOK = "PASTE_N8N_OCR_WEBHOOK_URL";
+var DOC_WEBHOOK = "PASTE_N8N_DOCSEND_WEBHOOK_URL";
+var QUERY_WEBHOOK = "PASTE_N8N_QUERYPRO_WEBHOOK_URL";
+var RAZORPAY_KEY = "PASTE_RAZORPAY_KEY_ID";
+var ADMIN_PIN = "1234";
+var WA_NUMBER = "918829924189";
+/* ================================ */
+var LIVE = OCR_WEBHOOK.indexOf("PASTE_") !== 0;
+
+var $ = function(id){ return document.getElementById(id); };
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* ---------- state / seed ---------- */
+var DEFAULTS = {
+  role:"accountant", clientId:"c1", plan:"Free trial",
+  clients:[
+    {id:"c1",name:"Sharma Traders",gstin:"29ABCDE1234F1Z5",phone:"9812345678",email:"sharma@example.com",color:"#818cf8"},
+    {id:"c2",name:"Mehta Associates",gstin:"27AAACM5678B1Z2",phone:"9822345678",email:"mehta@example.com",color:"#34d399"},
+    {id:"c3",name:"Green Valley Cafe",gstin:"",phone:"9833345678",email:"cafe@example.com",color:"#fbbf24"}
+  ],
+  invoices:[
+    {id:"INV-101",clientId:"c1",desc:"Website design",amount:25000,gst:18,due:"2026-12-18",status:"SENT"},
+    {id:"INV-102",clientId:"c1",desc:"SEO retainer",amount:12000,gst:18,due:"2026-12-11",status:"SENT"},
+    {id:"INV-103",clientId:"c1",desc:"Content writing",amount:8000,gst:18,due:"2026-11-20",status:"PAID"},
+    {id:"INV-201",clientId:"c2",desc:"Consulting",amount:40000,gst:18,due:"2026-12-15",status:"SENT"},
+    {id:"INV-301",clientId:"c3",desc:"Social media kit",amount:15000,gst:18,due:"2026-12-22",status:"SENT"}
+  ],
+  txns:[
+    {clientId:"c1",date:"2026-12-01",desc:"SALARY - ACME",amount:45000,type:"INCOME",cat:"Salary",dup:false},
+    {clientId:"c1",date:"2026-12-03",desc:"RENT OFFICE",amount:-12000,type:"EXPENSE",cat:"Rent",dup:false},
+    {clientId:"c1",date:"2026-12-05",desc:"SWIGGY LUNCH",amount:-450,type:"EXPENSE",cat:"Food",dup:false},
+    {clientId:"c1",date:"2026-12-05",desc:"SWIGGY LUNCH",amount:-450,type:"EXPENSE",cat:"Food",dup:true},
+    {clientId:"c1",date:"2026-12-08",desc:"PETROL PUMP",amount:-2000,type:"EXPENSE",cat:"Fuel",dup:false},
+    {clientId:"c2",date:"2026-12-02",desc:"CLIENT PAYMENT",amount:40000,type:"INCOME",cat:"Sales",dup:false},
+    {clientId:"c2",date:"2026-12-06",desc:"ELECTRICITY BILL",amount:-3400,type:"EXPENSE",cat:"Utilities",dup:false}
+  ],
+  deadlines:[
+    {id:"gstr1",name:"GSTR-1",day:11,status:"DONE",doc:"GST Report"},
+    {id:"gstr3b",name:"GSTR-3B",day:20,status:"PENDING",doc:"GST Report"},
+    {id:"tds",name:"TDS Payment",day:7,status:"PENDING",doc:"Bank statement"},
+    {id:"itr",name:"ITR Filing",day:31,status:"PENDING",doc:"Sales invoice"}
+  ],
+  audit:[]
+};
+var DB;
+try{ DB=JSON.parse(localStorage.getItem("psaaconsole")||"null"); }catch(e){}
+if(!DB){ DB=JSON.parse(JSON.stringify(DEFAULTS)); persist(); }
+function persist(){ try{ localStorage.setItem("psaaconsole",JSON.stringify(DB)); }catch(e){} }
+function myClient(){ return DB.clients.filter(function(c){return c.id===DB.clientId;})[0]||DB.clients[0]; }
+function log(action){ DB.audit.unshift({at:new Date().toLocaleString("en-IN"),who:DB.role,client:myClient().name,action:action}); DB.audit=DB.audit.slice(0,120); persist(); }
+function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("on"); setTimeout(function(){t.classList.remove("on");},3200); }
+
+/* ---------- login ---------- */
+function doLogin(){
+  var pin=$("loginPin").value.trim(), role=$("loginRole").value;
+  if(pin!==ADMIN_PIN){ $("loginErr").textContent="Galat PIN. Demo PIN: 1234"; return; }
+  DB.role=role; if(role==="client"){ DB.clientId="c1"; }
+  persist();
+  $("login").style.display="none"; $("shell").style.display="flex";
+  $("roleBadge").textContent=role==="accountant"?"ACCOUNTANT":"CLIENT";
+  $("footRole").textContent=role==="accountant"?"Full access":"Read-only · apna client";
+  $("avatar").textContent=role==="accountant"?"PS":"CL";
+  if(role==="client"){ ["clients","billing"].forEach(function(p){ var b=document.querySelector('.navbtn[data-page="'+p+'"]'); if(b) b.style.display="none"; }); }
+  log("Login ("+role+")");
+  renderAll();
+  if("serviceWorker" in navigator){ navigator.serviceWorker.register("pro-sw.js").catch(function(){}); }
+}
+
+/* ---------- nav ---------- */
+function go(page){
+  document.querySelectorAll(".page").forEach(function(p){p.classList.remove("on");});
+  $("p-"+page).classList.add("on");
+  document.querySelectorAll(".navbtn").forEach(function(b){ b.classList.toggle("on",b.dataset.page===page); });
+  var titles={dash:"Overview",clients:"Clients",invoices:"Invoices",bank:"Bank / OCR",compliance:"Compliance",docs:"Documents",ai:"AI Assistant",billing:"Plans & Billing",audit:"Audit log"};
+  $("pageTitle").textContent=titles[page]||page;
+  renderAll();
+}
+
+/* ---------- client select ---------- */
+function renderClients(){
+  var s=$("clientSel"); s.innerHTML=DB.clients.map(function(c){return '<option value="'+c.id+'"'+(c.id===DB.clientId?" selected":"")+'>'+esc(c.name)+'</option>';}).join("");
+  $("clientTable").innerHTML=DB.clients.map(function(c){
+    var inv=DB.invoices.filter(function(i){return i.clientId===c.id;});
+    var out=inv.filter(function(i){return i.status!=="PAID";}).reduce(function(s,i){return s+i.amount*1.18;},0);
+    return '<tr><td><b>'+esc(c.name)+'</b><br><small style="color:var(--mut)">'+(c.gstin||"no GSTIN")+'</small></td><td>'+esc(c.phone)+'</td><td><span class="pill p-mut">'+esc(c.plan||"Free")+'</span></td><td>'+inv.length+'</td><td>₹'+Math.round(out)+'</td></tr>';
+  }).join("");
+}
+function switchClient(){ DB.clientId=$("clientSel").value; persist(); log("Client switch: "+myClient().name); renderAll(); }
+function addClient(){
+  var name=prompt("Naya client ka naam:"); if(!name) return;
+  DB.clients.push({id:"c"+Date.now().toString().slice(-5),name:name,gstin:"",phone:"",email:"",color:"#38bdf8"});
+  persist(); log("Client added: "+name); renderAll(); toast("Client add ho gaya");
+}
+
+/* ---------- dashboard ---------- */
+function nextDeadline(d){
+  var now=new Date(); now.setHours(0,0,0,0); var due=new Date(now.getFullYear(),now.getMonth(),d.day);
+  if(due<now) due=new Date(now.getFullYear(),now.getMonth()+1,d.day);
+  return {due:due,days:Math.round((due-now)/864e5)};
+}
+function totalFor(clientId,status){
+  var now=new Date();
+  return DB.invoices.filter(function(i){return i.clientId===clientId && (!status||i.status===status);})
+    .reduce(function(s,i){return s+i.amount*(1+(i.gst||0)/100);},0);
+}
+function renderDash(){
+  var cid=DB.clientId;
+  var out=DB.invoices.filter(function(i){return i.clientId===cid&&i.status!=="PAID";}).reduce(function(s,i){return s+i.amount*1.18;},0);
+  var overdue=DB.invoices.filter(function(i){return i.clientId===cid&&i.status!=="PAID"&&new Date(i.due)<new Date();}).length;
+  var m=DB.txns.filter(function(t){return t.clientId===cid;});
+  var inc=m.filter(function(t){return t.type==="INCOME";}).reduce(function(s,t){return s+t.amount;},0);
+  var exp=m.filter(function(t){return t.type==="EXPENSE"&&!t.dup;}).reduce(function(s,t){return s+Math.abs(t.amount);},0);
+  $("kpis").innerHTML=
+    kpi("💰 Outstanding","₹"+Math.round(out)," unpaid invoices")+
+    kpi("⚠️ Overdue",overdue," follow-up chahiye")+
+    kpi("📈 Income (month)","₹"+inc," credits")+
+    kpi("📉 Expense (month)","₹"+exp," duplicates exclude");
+  var max=Math.max(inc,exp,1);
+  $("cashChart").innerHTML='<div style="font-size:12px;color:var(--mut)">Income</div><div class="bar"><i style="width:'+(inc/max*100)+'%;background:var(--ok)"></i></div><div style="font-size:14px;font-weight:800;margin-top:3px">₹'+inc+'</div>'+
+    '<div style="font-size:12px;color:var(--mut);margin-top:12px">Expense</div><div class="bar"><i style="width:'+(exp/max*100)+'%;background:var(--bad)"></i></div><div style="font-size:14px;font-weight:800;margin-top:3px">₹'+exp+'</div>'+
+    '<div style="font-size:12px;color:var(--mut);margin-top:12px">Net</div><div style="font-size:18px;font-weight:900;color:'+(inc-exp>=0?"var(--ok)":"var(--bad)")+'">₹'+(inc-exp)+'</div>';
+  $("deadMini").innerHTML=DB.deadlines.map(function(d){ var n=nextDeadline(d); var cls=n.days<=1?"p-bad":n.days<=3?"p-warn":"p-ok";
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)"><span>'+esc(d.name)+'</span><span class="pill '+cls+'">'+n.due.toISOString().slice(0,10)+(d.status==="DONE"?" ✓":"")+'</span></div>'; }).join("");
+  var inv=DB.invoices.filter(function(i){return i.clientId===cid;}).slice(-5).reverse();
+  $("recentInv").innerHTML=inv.length?'<table><thead><tr><th>Bill</th><th>Desc</th><th>Amount</th><th>Due</th><th>Status</th></tr></thead><tbody>'+inv.map(function(i){
+    return '<tr><td><b>'+i.id+'</b></td><td>'+esc(i.desc)+'</td><td>₹'+Math.round(i.amount*1.18)+'</td><td>'+i.due+'</td><td><span class="pill '+(i.status==="PAID"?"p-ok":"p-warn")+'">'+i.status+'</span></td></tr>';}).join("")+'</tbody></table>':'<div class="empty">Koi invoice nahi</div>';
+}
+function kpi(lab,val,sub){ return '<div class="kpi"><small>'+lab+'</small><b>'+val+'</b><div class="sub">'+sub+'</div></div>'; }
+
+/* ---------- invoices ---------- */
+function addInvoice(){
+  var id=$("iBill").value.trim()||"INV-"+Date.now().toString().slice(-4), desc=$("iDesc").value.trim(), amt=+$("iAmt").value||0, gst=+$("iGst").value||0, due=$("iDue").value||new Date().toISOString().slice(0,10);
+  if(!desc||!amt){ toast("Description aur amount zaroori"); return; }
+  DB.invoices.push({id:id,clientId:DB.clientId,desc:desc,amount:amt,gst:gst,due:due,status:"SENT"});
+  persist(); log("Invoice created: "+id+" ₹"+amt);
+  $("iDesc").value=""; $("iAmt").value=""; $("iBill").value="INV-"+(DB.invoices.length+101);
+  renderAll(); toast("Invoice save ho gaya");
+}
+function setInvStatus(id,st){ var inv=DB.invoices.filter(function(i){return i.id===id;})[0]; if(inv){inv.status=st;persist();log("Invoice "+id+" → "+st);renderAll();toast("Status: "+st);} }
+function renderInvoices(){
+  var inv=DB.invoices.filter(function(i){return i.clientId===DB.clientId;});
+  $("invTable").innerHTML=inv.length?'<table><thead><tr><th>Bill</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>'+inv.map(function(i){
+    return '<tr><td><b>'+i.id+'</b><br><small style="color:var(--mut)">'+esc(i.desc)+'</small></td><td>₹'+Math.round(i.amount*(1+i.gst/100))+'</td><td><span class="pill '+(i.status==="PAID"?"p-ok":"p-warn")+'">'+i.status+'</span></td><td>'+
+      (i.status!=="PAID"?'<button class="btn wa" style="padding:5px 8px" onclick="remind(\''+i.id+'\')">Remind</button> <button class="btn g" style="padding:5px 8px" onclick="setInvStatus(\''+i.id+'\',\'PAID\')">Paid ✓</button>':'-')+'</td></tr>';}).join("")+'</tbody></table>':'<div class="empty">Is client ke koi invoice nahi</div>';
+}
+function remind(id){
+  var c=myClient();
+  window.open("https://wa.me/"+(c.phone||WA_NUMBER)+"?text="+encodeURIComponent("📄 Invoice "+id+" ka payment pending hai. Kripya due date par bhar dein. Dhanyavaad!"),"_blank");
+  log("Reminder sent: "+id); toast("WhatsApp reminder ready");
+}
+
+/* ---------- bank / OCR ---------- */
+function seedTxns(){ DB.txns=JSON.parse(JSON.stringify(DEFAULTS.txns)); persist(); renderBank(); toast("Sample transactions load ho gaye"); }
+function classify(d){ d=d.toLowerCase();
+  if(/salary|payroll|credit.*salary/.test(d))return "Salary";
+  if(/rent/.test(d))return "Rent";
+  if(/swiggy|zomato|food|restaurant|cafe/.test(d))return "Food";
+  if(/petrol|fuel|diesel/.test(d))return "Fuel";
+  if(/electric|water|internet|broadband|utility/.test(d))return "Utilities";
+  if(/upi|transfer|neft|imps/.test(d))return "Transfer";
+  if(/interest|refund|sales|payment/.test(d))return "Income";
+  return "Other";
+}
+function parseCSV(text,clientId){
+  var lines=text.split(/\r?\n/).filter(function(l){return l.trim();});
+  var out=[], seen={};
+  lines.forEach(function(line){
+    var p=line.split(/[,\t]/).map(function(x){return x.trim().replace(/^"|"$/g,"");});
+    if(p.length<3) return;
+    var date=p[0], desc=p[1]||p[2], amount=parseFloat(String(p[p.length-1]).replace(/[^0-9.\-]/g,""));
+    if(isNaN(amount)||!desc) return;
+    var key=date+"|"+Math.abs(amount)+"|"+desc.toLowerCase();
+    var dup=!!seen[key]; seen[key]=true;
+    out.push({clientId:clientId,date:date,desc:desc,amount:amount,type:amount>0?"INCOME":"EXPENSE",cat:classify(desc),dup:dup});
+  });
+  return out;
+}
+function handleFile(e){
+  var f=e.target.files[0]; if(!f) return;
+  var isCSV=/\.(csv|txt)$/i.test(f.name);
+  if(isCSV){
+    var r=new FileReader();
+    r.onload=function(){
+      var rows=parseCSV(r.result,DB.clientId);
+      DB.txns=DB.txns.filter(function(t){return t.clientId!==DB.clientId;}).concat(rows);
+      persist(); log("CSV import: "+f.name+" ("+rows.length+" rows)");
+      $("bankResult").textContent="✅ "+rows.length+" transactions parse ho gaye ("+rows.filter(function(t){return t.dup;}).length+" duplicate)";
+      renderBank(); toast("CSV imported");
+    };
+    r.readAsText(f);
+  } else {
+    if(!LIVE){ $("bankResult").textContent="📄 "+f.name+" mil gaya. PDF/photo OCR ke liye n8n OCR webhook configure karo (README Module 4 Pro). Abhi demo me sample CSV use karo."; return; }
+    var r2=new FileReader();
+    r2.onload=function(){
+      $("bankResult").textContent="🔍 Gemini Vision se padh rahe hain…";
+      fetch(OCR_WEBHOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileName:f.name,base64:r2.result.split(",")[1]||r2.result,clientId:DB.clientId})})
+        .then(function(r){return r.json();})
+        .then(function(j){
+          var rows=j.transactions||j.rows||[];
+          DB.txns=DB.txns.filter(function(t){return t.clientId!==DB.clientId;}).concat(rows.map(function(t){t.clientId=DB.clientId;return t;}));
+          persist(); log("OCR import: "+f.name+" ("+rows.length+" rows)"); renderBank();
+          $("bankResult").textContent="✅ OCR se "+rows.length+" transactions mile";
+        })
+        .catch(function(){ $("bankResult").textContent="❌ OCR fail — webhook/key check karo"; });
+    };
+    r2.readAsDataURL(f);
+  }
+}
+function renderBank(){
+  var t=DB.txns.filter(function(x){return x.clientId===DB.clientId;});
+  var inc=t.filter(function(x){return x.type==="INCOME";}).reduce(function(s,x){return s+x.amount;},0);
+  var exp=t.filter(function(x){return x.type==="EXPENSE"&&!x.dup;}).reduce(function(s,x){return s+Math.abs(x.amount);},0);
+  $("bankStats").innerHTML=kpi("Income","₹"+inc,"")+kpi("Expense","₹"+exp,"dup exclude")+kpi("Net","₹"+(inc-exp),"")+kpi("Duplicates",t.filter(function(x){return x.dup;}).length,"flag");
+  $("txnTable").innerHTML=t.length?'<table><thead><tr><th>Date</th><th>Desc</th><th>Cat</th><th>Amount</th></tr></thead><tbody>'+t.slice().reverse().slice(0,12).map(function(x){
+    return '<tr><td>'+x.date+'</td><td>'+esc(x.desc)+(x.dup?' <span class="pill p-bad">dup</span>':'')+'</td><td>'+esc(x.cat)+'</td><td style="color:'+(x.amount>0?"var(--ok)":"var(--bad)")+'">'+(x.amount>0?"+":"-")+'₹'+Math.abs(x.amount)+'</td></tr>';}).join("")+'</tbody></table>':'<div class="empty">Koi transaction nahi — CSV import karo</div>';
+}
+
+/* ---------- compliance ---------- */
+function renderCompliance(){
+  $("deadTable").innerHTML=DB.deadlines.map(function(d){ var n=nextDeadline(d); var cls=d.status==="DONE"?"p-ok":n.days<=1?"p-bad":n.days<=3?"p-warn":"p-ok";
+    return '<tr><td><b>'+d.name+'</b></td><td>'+n.due.toISOString().slice(0,10)+' <span class="pill '+cls+'">'+(n.days===0?"TODAY":n.days+" din")+'</span></td><td><span class="pill '+(d.status==="DONE"?"p-ok":"p-warn")+'">'+d.status+'</span></td><td><button class="btn g" style="padding:5px 9px" onclick="toggleDead(\''+d.id+'\')">'+(d.status==="DONE"?"Undo":"Done ✓")+'</button></td></tr>';}).join("");
+}
+function toggleDead(id){ var d=DB.deadlines.filter(function(x){return x.id===id;})[0]; if(d){d.status=d.status==="DONE"?"PENDING":"DONE";persist();log("Compliance "+d.name+" → "+d.status);renderAll();toast("Status update: "+d.status);} }
+
+/* ---------- docs ---------- */
+var DOCS=[{n:"Bank statement",e:"🏦"},{n:"Sales invoice",e:"🧾"},{n:"GST report",e:"📊"},{n:"Expense bill",e:"🧾"}];
+function renderDocs(){
+  $("docGrid").innerHTML=DOCS.map(function(d){
+    return '<div class="plan"><div style="font-size:30px">'+d.e+'</div><b>'+d.n+'</b><p class="hint">'+esc(myClient().name)+' ke liye ready</p>'+
+      '<button class="btn wa" style="width:100%" onclick="shareDoc(\''+d.n+'\')">💬 WhatsApp par bhejo</button></div>';
+  }).join("");
+}
+function shareDoc(name){
+  var c=myClient();
+  if(LIVE && DOC_WEBHOOK){
+    fetch(DOC_WEBHOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({clientId:c.id,phone:c.phone,doc:name})})
+      .then(function(r){return r.json();}).then(function(){toast("Document WhatsApp par bhej diya");log("Doc shared: "+name);})
+      .catch(function(){fallback();});
+  } else fallback();
+  function fallback(){
+    window.open("https://wa.me/"+(c.phone||WA_NUMBER)+"?text="+encodeURIComponent("📎 "+name+" — "+c.name+" ke documents yahan hain. Kripya check karein."),"_blank");
+    log("Doc share link: "+name); toast("WhatsApp share ready");
+  }
+}
+
+/* ---------- AI grounded ---------- */
+var QUICKAI=["Kitna outstanding hai?","Kaun sa invoice overdue hai?","Is mahine ka net kya hai?","Kya deadline aas paas hai?","Duplicate transactions kitne hain?"];
+function groundAnswer(q){
+  var cid=DB.clientId, c=myClient(), ql=q.toLowerCase();
+  var inv=DB.invoices.filter(function(i){return i.clientId===cid;});
+  var out=inv.filter(function(i){return i.status!=="PAID";});
+  var outSum=out.reduce(function(s,i){return s+i.amount*(1+i.gst/100);},0);
+  var ovdue=out.filter(function(i){return new Date(i.due)<new Date();});
+  var t=DB.txns.filter(function(x){return x.clientId===cid;});
+  var inc=t.filter(function(x){return x.type==="INCOME";}).reduce(function(s,x){return s+x.amount;},0);
+  var exp=t.filter(function(x){return x.type==="EXPENSE"&&!x.dup;}).reduce(function(s,x){return s+Math.abs(x.amount);},0);
+  var dup=t.filter(function(x){return x.dup;}).length;
+  var soon=DB.deadlines.filter(function(d){var n=nextDeadline(d);return d.status!=="DONE"&&n.days<=7;});
+  if(/outstanding|pending|bakaya| unpaid/.test(ql)) return "📊 **"+c.name+"** ka outstanding: **₹"+Math.round(outSum)+"** ("+out.length+" invoices)।\n\n"+(out.length?out.map(function(i){return "• "+i.id+" — ₹"+Math.round(i.amount*(1+i.gst/100))+" (due "+i.due+")";}).join("\n"):"Koi pending invoice nahi hai ✅")+"\n\n_⚡ Data: isi client ke invoices se_";
+  if(/overdue|late|deri/.test(ql)) return "⚠️ **"+ovdue.length+" invoices overdue** hain:\n"+(ovdue.length?ovdue.map(function(i){return "• "+i.id+" — ₹"+Math.round(i.amount*(1+i.gst/100))+" (due "+i.due+")";}).join("\n"):"Koi overdue nahi ✅")+"\n\nRemind button se client ko WhatsApp message bhej sakte ho.";
+  if(/net|income|expense|cashflow|mahine|month/.test(ql)) return "💰 **"+c.name+" — is mahine ka hisaab:**\n• Income: ₹"+inc+"\n• Expense (duplicates exclude): ₹"+exp+"\n• **Net: ₹"+(inc-exp)+"**\n\n"+(dup?"⚠️ "+dup+" duplicate transaction pakde gaye hain.":"✅ Koi duplicate nahi mila.")+"\n\n_⚡ Data: bank transactions se_";
+  if(/deadline|due date|compliance|gstr|tds|itr/.test(ql)) return "📅 **Aage wali deadlines:**\n"+(soon.length?soon.map(function(d){var n=nextDeadline(d);return "• "+d.name+" — "+n.due.toISOString().slice(0,10)+" ("+(n.days===0?"aaj":n.days+" din")+")";}).join("\n"):"Agale 7 din me koi deadline nahi ✅")+"\n\n⚠️ GST/GSTR dates aur rules ke liye neeche chips use karo (AI mode me detail).";
+  if(/duplicate/.test(ql)) return "🔍 **"+dup+" duplicate transaction** mile hain.\n\nHum same date + amount + description wali entries flag karte hain. BankFlow CSV/PDF import me ye automatically pakde jate hain.";
+  return "🤔 Maine samjha: **"+q+"**\n\nMain is client ka data dekh sakta hoon: outstanding ₹"+Math.round(outSum)+", overdue "+ovdue.length+", net ₹"+(inc-exp)+", duplicate "+dup+".\n\n"+(LIVE?"Production mode me Gemini isse aur detail se samjhaega.":"Check karo: outstanding / overdue / net / deadline / duplicate.");
+}
+function renderAIChips(){
+  $("aiChips").innerHTML=QUICKAI.concat(["GST rate kya hai?","TDS deadline?","GSTR-3B kab?"]).map(function(q){return '<button class="chip" onclick="quickAI(\''+q.replace(/'/g,"")+'\')">'+q+'</button>';}).join("");
+  $("aiMode").textContent=LIVE?"Production mode: client data + Gemini (n8n) se jawab.":"Demo mode: jawab isi client ke data se nikalta hai. Production me n8n + Gemini (query-pro workflow).";
+}
+function addChat(text,who){
+  var d=document.createElement("div"); d.className="msg "+who; d.innerHTML=esc(text).replace(/\*\*(.*?)\*\*/g,"<b>$1</b>");
+  $("chat").appendChild(d); $("chat").scrollTop=$("chat").scrollHeight;
+}
+function quickAI(q){ $("aiQ").value=q; aiAsk(); }
+function aiAsk(){
+  var q=$("aiQ").value.trim(); if(!q) return;
+  $("aiQ").value=""; addChat(q,"u");
+  if(!LIVE){ setTimeout(function(){addChat(groundAnswer(q),"a");},450); return; }
+  addChat("⏳ soch raha hoon…","a");
+  var ctx={question:q,client:myClient().name,invoices:DB.invoices.filter(function(i){return i.clientId===DB.clientId;}),txns:DB.txns.filter(function(t){return t.clientId===DB.clientId;}),deadlines:DB.deadlines};
+  fetch(QUERY_WEBHOOK,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(ctx)})
+    .then(function(r){return r.json();}).then(function(j){
+      var msgs=$("chat").querySelectorAll(".msg.a"); if(msgs.length) msgs[msgs.length-1].remove();
+      addChat(j.answer||groundAnswer(q),"a"); log("AI query: "+q.slice(0,40));
+    }).catch(function(){ var msgs=$("chat").querySelectorAll(".msg.a"); if(msgs.length) msgs[msgs.length-1].remove(); addChat(groundAnswer(q)+"\n\n_(AI se connect nahi hua — local data se jawab)_\n\n_⚡ Client data se grounded_","a"); });
+}
+
+/* ---------- billing / audit ---------- */
+var PLANS=[{n:"Starter",p:"₹999",mo:"/month",f:["1 client","100 invoices/mo","Bank CSV","Email support"]},
+ {n:"Growth",p:"₹2,499",mo:"/month",f:["5 clients","Unlimited invoices","PDF + OCR","WhatsApp + Telegram","AI assistant"],hot:true},
+ {n:"Studio",p:"₹4,999",mo:"/month",f:["Unlimited clients","Multi-team roles","Custom GST software integration","Dedicated support"]}];
+function renderPlans(){
+  $("planGrid").innerHTML=PLANS.map(function(p){
+    return '<div class="plan '+(p.hot?"hot":"")+'"><b>'+p.n+'</b>'+(p.hot?' <span class="pill p-ok">POPULAR</span>':'')+'<div class="price">'+p.p+' <small style="font-size:13px;color:var(--mut)">'+p.mo+'</small></div><ul>'+p.f.map(function(f){return '<li>'+f+'</li>';}).join("")+'</ul>'+
+      '<button class="btn '+(p.hot?"p":"g")+'" style="width:100%" onclick="choosePlan(\''+p.n+'\')">'+(DB.plan===p.n?"✓ Current plan":"Choose "+p.n)+'</button></div>';
+  }).join("");
+  $("planTag").textContent=DB.plan;
+}
+function choosePlan(n){
+  if(RAZORPAY_KEY==="PASTE_RAZORPAY_KEY_ID"){ toast("Demo: plan '"+n+"' select ho gaya. Real payment ke liye Razorpay key lagao."); }
+  else { toast("Razorpay checkout yahan khulega (production)"); }
+  DB.plan=n; DB.clients.filter(function(c){return c.id===DB.clientId;})[0].plan=n;
+  persist(); log("Plan selected: "+n); renderAll();
+}
+function renderAudit(){
+  $("auditList").innerHTML=DB.audit.length?DB.audit.slice(0,40).map(function(a){
+    return '<div style="padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px;display:flex;gap:10px"><span style="color:var(--mut);min-width:150px">'+esc(a.at)+'</span><span class="pill p-mut">'+esc(a.who)+'</span><span>'+esc(a.action)+'</span></div>';
+  }).join(""):'<div class="empty">Abhi koi activity nahi</div>';
+}
+
+function renderAll(){ renderClients(); renderDash(); renderInvoices(); renderBank(); renderCompliance(); renderDocs(); renderAIChips(); renderPlans(); renderAudit(); }
+function init(){
+  $("iBill").value="INV-"+(DB.invoices.length+101);
+  $("iDue").value=new Date().toISOString().slice(0,10);
+  addChat("Namaste! 👋 Main tumhara accounting AI assistant hoon. Tumhare client ke **asli data** se jawab deta hoon — outstanding, overdue, cashflow aur deadlines. Neeche chips try karo!","a");
+}
+init();
+</script>
+</body>
+</html>

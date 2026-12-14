@@ -1,0 +1,140 @@
+{
+  "name": "Pro Console - Document Delivery (WhatsApp + Telegram)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "doc-send",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e1111111-1111-4111-8111-111111111111",
+      "name": "1. Doc Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "e1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || {};\nif(!b.phone) throw new Error('Phone nahi mila');\nreturn [{ json: { phone: String(b.phone).replace(/\\D/g,''), doc: String(b.doc||'Document'), clientId: String(b.clientId||'') } }];"
+      },
+      "id": "e2222222-2222-4222-8222-222222222222",
+      "name": "2. Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_PHONE_NUMBER_ID/messages",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({messaging_product:'whatsapp',to:$json.phone,type:'text',text:{body:'📎 Aapka '+$json.doc+' ready hai. Kripya WishCard/Console se download ya review karein. Dhanyavaad!'}}) }}",
+        "options": {}
+      },
+      "id": "e3333333-3333-4333-8333-333333333333",
+      "name": "3. WhatsApp Send",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "📎 {{ $json.doc }} bheja gaya — {{ $json.phone }}",
+        "additionalFields": {}
+      },
+      "id": "e4444444-4444-4444-8444-444444444444",
+      "name": "4. Team Notify",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        930,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ok:true,doc:$json.doc}) }}",
+        "options": {}
+      },
+      "id": "e5555555-5555-4555-8555-555555555555",
+      "name": "5. Reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Doc Request": {
+      "main": [
+        [
+          {
+            "node": "2. Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Validate": {
+      "main": [
+        [
+          {
+            "node": "3. WhatsApp Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. WhatsApp Send": {
+      "main": [
+        [
+          {
+            "node": "4. Team Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Team Notify": {
+      "main": [
+        [
+          {
+            "node": "5. Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

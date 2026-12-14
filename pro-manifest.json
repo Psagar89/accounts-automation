@@ -1,0 +1,10 @@
+{
+  "name": "PS Empire Studio — Accounting AI Console",
+  "short_name": "AccountingAI",
+  "description": "Invoices, bank OCR, compliance deadlines, AI assistant — one console",
+  "start_url": "pro-console.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": []
+}

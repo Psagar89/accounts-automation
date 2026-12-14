@@ -1,0 +1,185 @@
+{
+  "name": "Pro Console - Grounded AI Query (Gemini + client data)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "query-pro",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1111111-1111-4111-8111-111111111111",
+      "name": "1. Query-Pro Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "a1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json || {};\nconst q = String(b.question||'').trim();\nif(!q) throw new Error('Question khali');\nconst ctx = { client:b.client||'', invoices:(b.invoices||[]).slice(0,30), txns:(b.txns||[]).slice(0,30), deadlines:b.deadlines||[] };\nconst sys = \"You are a friendly Indian accounting assistant for '\" + ctx.client + \"'. Use ONLY the JSON data below to answer if the question is about outstanding invoices, overdue, cashflow, deadlines or duplicates. Compute amounts exactly (add GST where relevant). Answer in simple Hinglish, short and practical. If asked general rules (GST rate, TDS date, ITR), answer from your knowledge. DATA: \" + JSON.stringify(ctx);\nreturn [{ json: { question:q, system:sys } }];"
+      },
+      "id": "a2222222-2222-4222-8222-222222222222",
+      "name": "2. Build Grounded Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_GEMINI_API_KEY",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({system_instruction:{parts:[{text:$json.system}]},contents:[{role:'user',parts:[{text:$json.question}]}]}) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a3333333-3333-4333-8333-333333333333",
+      "name": "3. Gemini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const b=$('1. Query-Pro Webhook').first().json.body||{};\nconst ai=$input.first().json;\nconst text=ai.candidates?.[0]?.content?.parts?.[0]?.text||ai.response?.text||JSON.stringify(ai);\nreturn [{json:{question:String(b.question||''),answer:String(text).slice(0,4000),client:String(b.client||''),at:new Date().toISOString()}}];"
+      },
+      "id": "a4444444-4444-4444-8444-444444444444",
+      "name": "4. Extract + Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        930,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question": "={{ $json.question }}",
+            "answer": "={{ $json.answer }}",
+            "client": "={{ $json.client }}",
+            "at": "={{ $json.at }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "a5555555-5555-4555-8555-555555555555",
+      "name": "5. Log to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1160,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({answer:$json.answer}) }}",
+        "options": {}
+      },
+      "id": "a6666666-6666-4666-8666-666666666666",
+      "name": "6. Reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1390,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Query-Pro Webhook": {
+      "main": [
+        [
+          {
+            "node": "2. Build Grounded Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Build Grounded Prompt": {
+      "main": [
+        [
+          {
+            "node": "3. Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Gemini": {
+      "main": [
+        [
+          {
+            "node": "4. Extract + Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Extract + Log": {
+      "main": [
+        [
+          {
+            "node": "5. Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Log to Sheet": {
+      "main": [
+        [
+          {
+            "node": "6. Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,162 @@
+{
+  "name": "Pro Console - Razorpay Subscription Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "razorpay-hook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f1111111-1111-4111-8111-111111111111",
+      "name": "1. Razorpay Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "f1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json || {};\nconst ev = b.event || 'payment.captured';\nconst p = b.payload?.payment?.entity || {};\nreturn [{ json: { event: ev, paymentId: p.id || '', amount: ((p.amount||0)/100), currency: p.currency||'INR', status: p.status||'', email: p.email||'' } }];"
+      },
+      "id": "f2222222-2222-4222-8222-222222222222",
+      "name": "2. Parse Payment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event": "={{ $json.event }}",
+            "paymentId": "={{ $json.paymentId }}",
+            "amount": "={{ $json.amount }}",
+            "currency": "={{ $json.currency }}",
+            "status": "={{ $json.status }}",
+            "email": "={{ $json.email }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "f3333333-3333-4333-8333-333333333333",
+      "name": "3. Log Payment Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        700,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "💰 Payment: {{ $json.event }}\n₹{{ $json.amount }} {{ $json.currency }} — {{ $json.email }}\nID: {{ $json.paymentId }}",
+        "additionalFields": {}
+      },
+      "id": "f4444444-4444-4444-8444-444444444444",
+      "name": "4. Notify Team",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        930,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({received:true}) }}",
+        "options": {}
+      },
+      "id": "f5555555-5555-4555-8555-555555555555",
+      "name": "5. Reply OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Razorpay Webhook": {
+      "main": [
+        [
+          {
+            "node": "2. Parse Payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Parse Payment": {
+      "main": [
+        [
+          {
+            "node": "3. Log Payment Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Log Payment Sheet": {
+      "main": [
+        [
+          {
+            "node": "4. Notify Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Notify Team": {
+      "main": [
+        [
+          {
+            "node": "5. Reply OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -182,3 +182,38 @@ month summary, deadline stage detection (3 din / 1 din / aaj / normal din), dual
 | 2 — Bank parser | https://Psagar89.github.io/accounts-automation/bank-statement.html |
 | 3 — Compliance | https://Psagar89.github.io/accounts-automation/compliance.html |
 | 4 — AI Query Agent | https://Psagar89.github.io/accounts-automation/query-agent.html |
+
+---
+
+# 🚀 PRO CONSOLE — sab modules ek hi product me
+
+Live: **`pro-console.html`** (Demo PIN: `1234`) · PWA install supported.
+
+### Kya kya hai (ek hi screen par)
+| Feature | Details |
+|---------|---------|
+| 🔐 **Auth + roles** | Accountant (sab) / Client (sirf apna data). Production me OAuth/email-OTP lagana hai |
+| 👥 **Multi-client** | 3 seed clients + add client; har client ka alag data, upar selector |
+| 📊 **Analytics** | Outstanding, overdue count, income/expense/net, cashflow bars, deadline health |
+| 📄 **Invoices** | Naya invoice, remind (WhatsApp link), mark Paid — sab audit log me |
+| 🏦 **Bank OCR** | CSV turant parse + **PDF/photo → Gemini Vision** (`n8n-workflow-ocr.json`), categories, duplicates |
+| 📅 **Compliance** | GSTR/TDS/ITR deadlines + Done/Undo toggle |
+| 📎 **Documents** | 4 docs ka WhatsApp delivery (`n8n-workflow-docsend.json`) |
+| 🤖 **Grounded AI** | AI jawab ab **client ke apne data se** (`n8n-workflow-query-pro.json`) — local fallback bhi hai |
+| 💳 **Billing** | 3 plans + Razorpay webhook (`n8n-workflow-billing.json`) |
+| 📜 **Audit log** | Har action ka time, role, client ke saath record |
+| 📱 **PWA** | `pro-manifest.json` + `pro-sw.js` — phone pe install, offline cache |
+
+### Pro setup (live mode)
+1. 4 nayi workflows import karo: `n8n-workflow-ocr.json`, `n8n-workflow-docsend.json`, `n8n-workflow-billing.json`, `n8n-workflow-query-pro.json`
+2. Gemini API key (`aistudio.google.com/app/apikey`) un URL me replace karo
+3. Telegram Chat ID + Google Sheets credentials lagao; workflows **Active** karo
+4. `pro-console.html` me 4 config constants replace karo: `OCR_WEBHOOK`, `DOC_WEBHOOK`, `QUERY_WEBHOOK`, `RAZORPAY_KEY`
+5. PIN badlo: `ADMIN_PIN = "1234"` → apna PIN (ya production me real auth)
+
+> ⚠️ **Demo PIN sirf UI gate hai** — real security ke liye backend auth (Supabase/Firebase/Auth0) chahiye. Client data browser localStorage me hai; production me Google Sheet hi single source of truth hoga.
+
+### Bechne ka naya pitch (Pro)
+> " ek ₹999–4,999/month ke console me poora accounting desk: invoices + reminders, bank OCR, deadlines, AI assistant, client portal, sab audit ke saath."
+
+`node test_pro.js` → **18/18 PASS** (CSV parse, dup detect, grounded AI, Gemini fenced-JSON parse, phone normalize, Razorpay paise→₹, prompt grounding).
