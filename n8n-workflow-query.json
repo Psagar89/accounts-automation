@@ -1,0 +1,187 @@
+{
+  "name": "QueryAgent - AI Accounting Answers (Gemini)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "query-ask",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f1111111-1111-4111-8111-111111111111",
+      "name": "1. Query Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "f1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json || {};\nconst q = String(b.question || '').trim();\nif (!q) throw new Error('Question khali hai');\nconst sys = \"You are a friendly Indian accounting assistant for small business owners. Answer in simple Hinglish (Hindi written in Latin script + English terms). Be concise and practical: give exact due dates, rates, rules and a small example. Cover GST, GSTR-1/3B, TDS/TCS, ITR, invoices, HSN, banking and duplicate payments. If unsure, say so clearly. Never invent legal deadlines.\";\nreturn [{ json: { question: q, system: sys, askedAt: new Date().toISOString() } }];"
+      },
+      "id": "f2222222-2222-4222-8222-222222222222",
+      "name": "2. Prepare Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=YOUR_GEMINI_API_KEY",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({system_instruction:{parts:[{text:$json.system}]},contents:[{role:'user',parts:[{text:$json.question}]}]}) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "f3333333-3333-4333-8333-333333333333",
+      "name": "3. Gemini AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('1. Query Webhook').first().json.body || {};\nconst ai = $input.first().json;\nconst text = ai.answer || ai.response?.text || ai.candidates?.[0]?.content?.parts?.[0]?.text || JSON.stringify(ai);\nreturn [{ json: {\n  askedAt: new Date().toISOString(),\n  question: String(prep.question || ''),\n  answer: String(text).slice(0, 4000),\n  channel: 'web'\n} }];"
+      },
+      "id": "f4444444-4444-4444-8444-444444444444",
+      "name": "4. Extract Answer + Log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        930,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "askedAt": "={{ $json.askedAt }}",
+            "question": "={{ $json.question }}",
+            "answer": "={{ $json.answer }}",
+            "channel": "={{ $json.channel }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "f5555555-5555-4555-8555-555555555555",
+      "name": "5. Log to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1160,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({answer: $json.answer}) }}",
+        "options": {}
+      },
+      "id": "f6666666-6666-4666-8666-666666666666",
+      "name": "6. Reply to App",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1390,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Query Webhook": {
+      "main": [
+        [
+          {
+            "node": "2. Prepare Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Prepare Prompt": {
+      "main": [
+        [
+          {
+            "node": "3. Gemini AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Gemini AI": {
+      "main": [
+        [
+          {
+            "node": "4. Extract Answer + Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Extract Answer + Log": {
+      "main": [
+        [
+          {
+            "node": "5. Log to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Log to Sheet": {
+      "main": [
+        [
+          {
+            "node": "6. Reply to App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

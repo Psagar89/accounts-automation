@@ -17,6 +17,8 @@ client/team ko **Telegram + WhatsApp** par auto reminders (due se 3 din pehle, d
 | `n8n-workflow-invoice.json` | Webhook → Validate → Sheet → Team notify → Reply |
 | `n8n-workflow-reminders.json` | Roz 9 AM → Sheet read → due filter → Telegram + WhatsApp |
 | `n8n-workflow-paid.json` | Mark Paid → Sheet update → notify |
+| `query-agent.html` | Module 4: AI accounting query chat (Hinglish) |
+| `n8n-workflow-query.json` | Module 4: webhook → Gemini AI → Sheet log → reply |
 | `bank-statement.html` | **Module 2:** statement parse → categories → duplicates → monthly summary |
 | `n8n-workflow-bank.json` | Module 2: webhook → parse → Google Sheet → Telegram |
 | `compliance.html` | **Module 3:** deadline tracker + filing status + WhatsApp document share |
@@ -147,11 +149,30 @@ Live app: `compliance.html` · Workflows: `n8n-workflow-compliance.json`, `n8n-w
 > Test ke dauran ek bug mila tha: due din subah 8 AM par deadline agle mahine me chali jati thi —
 > `now.setHours(0,0,0,0)` se fix kiya, ab TODAY alert sahi aata hai ✅
 
+## 🤖 Module 4 — AI Query Agent (24/7 accounting answers)
+
+Live app: `query-agent.html` · Workflow: `n8n-workflow-query.json`
+
+- Chat UI (Hinglish + English) — GST rate, GSTR dates, TDS/ITR, invoice rules, duplicate payments…
+- **Demo mode me turant kaam karta hai** — built-in accounting knowledge base se jawab
+- **Live mode:** n8n webhook → **Gemini 2.0 Flash** → jawab + har sawaal Sheet me log
+
+### Setup (Module 4)
+1. Google Sheet: pehli row `askedAt | question | answer | channel`
+2. `n8n-workflow-query.json` import karo → Gemini node ke URL me `YOUR_GEMINI_API_KEY` replace karo
+   ([aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey) se free API key — free tier roze 1000 requests)
+3. Google Sheets credential lagao, workflow **Active** karo → Production URL copy karo
+4. `query-agent.html` me `QUERY_WEBHOOK` me wo URL paste karo → live
+
+> System prompt Hinglish me jawab dene ke liye set hai — accountant/client dono samajh sakte hain.
+
 ## 🧪 Test report
 
 `node test_accounts.js` → **11/11 PASS** (Module 1)
 `node test_modules23.js` → **18/18 PASS** (Module 2 + 3): CSV parse, categories, dup detect,
 month summary, deadline stage detection (3 din / 1 din / aaj / normal din), dual channel fan-out.
+`node test_query.js` → **12/12 PASS** (Module 4): KB answers, prompt build, Gemini response parsing
+(candidates/response.text/plain fallback), Sheet columns, reply chain.
 
 ## 📌 Sab modules ke live links
 
@@ -160,3 +181,4 @@ month summary, deadline stage detection (3 din / 1 din / aaj / normal din), dual
 | 1 — InvoiceFlow | https://Psagar89.github.io/accounts-automation/ |
 | 2 — Bank parser | https://Psagar89.github.io/accounts-automation/bank-statement.html |
 | 3 — Compliance | https://Psagar89.github.io/accounts-automation/compliance.html |
+| 4 — AI Query Agent | https://Psagar89.github.io/accounts-automation/query-agent.html |
