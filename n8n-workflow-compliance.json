@@ -1,0 +1,148 @@
+{
+  "name": "ComplianceFlow - Deadline Alerts (Daily 8 AM)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e1111111-1111-4111-8111-111111111111",
+      "name": "1. Daily 8 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json || {};\nconst deadlines = [\n  { id: 'gstr1', name: 'GSTR-1', day: 11, doc: 'GST Report' },\n  { id: 'gstr3b', name: 'GSTR-3B', day: 20, doc: 'GST Report' },\n  { id: 'tds', name: 'TDS payment', day: 7, doc: 'Bank statement' },\n  { id: 'tdsr', name: 'TDS return', day: 31, doc: 'TDS certificate' },\n  { id: 'itr', name: 'ITR filing', day: 31, doc: 'Sales invoice' }\n];\nconst now = new Date(); now.setHours(0,0,0,0);\nconst out = [];\ndeadlines.forEach(d => {\n  let due = new Date(now.getFullYear(), now.getMonth(), d.day);\n  if (due < now) due = new Date(now.getFullYear(), now.getMonth() + 1, d.day);\n  const days = Math.round((due - now) / 86400000);\n  if (days === 3 || days === 1 || days === 0) {\n    out.push({ id: d.id, name: d.name, doc: d.doc, dueDate: due.toISOString().slice(0,10), days,\n      urgency: days === 0 ? 'TODAY' : days === 1 ? 'TOMORROW' : 'IN 3 DAYS' });\n  }\n});\nif (!out.length) return [];\nreturn out.map(x => ({ json: x }));"
+      },
+      "id": "e2222222-2222-4222-8222-222222222222",
+      "name": "2. Check Deadlines",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "⏰ {{ $json.name }} — {{ $json.urgency }}\nDue: {{ $json.dueDate }}\n📎 {{ $json.doc }} ready — complete filing karwa dijiye.",
+        "additionalFields": {}
+      },
+      "id": "e3333333-3333-4333-8333-333333333333",
+      "name": "3. Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        700,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v21.0/YOUR_PHONE_NUMBER_ID/messages",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({messaging_product:'whatsapp',to:'YOUR_TEAM_PHONE',type:'template',template:{name:'deadline_alert',language:{code:'en'},components:[{type:'body',parameters:[{type:'text',text:$json.name},{type:'text',text:$json.dueDate},{type:'text',text:$json.urgency}]}]}}) }}",
+        "options": {}
+      },
+      "id": "e4444444-4444-4444-8444-444444444444",
+      "name": "4. WhatsApp Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        930,
+        300
+      ],
+      "notesInFlow": "Meta template 'deadline_alert' approval chahiye"
+    },
+    {
+      "parameters": {
+        "respondWith": "noResponse",
+        "options": {}
+      },
+      "id": "e5555555-5555-4555-8555-555555555555",
+      "name": "5. Done",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Daily 8 AM": {
+      "main": [
+        [
+          {
+            "node": "2. Check Deadlines",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Check Deadlines": {
+      "main": [
+        [
+          {
+            "node": "3. Telegram Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "4. WhatsApp Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Telegram Alert": {
+      "main": [
+        [
+          {
+            "node": "5. Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. WhatsApp Alert": {
+      "main": [
+        [
+          {
+            "node": "5. Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

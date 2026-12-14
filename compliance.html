@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ComplianceFlow — Deadline + Document Sharing</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff7ed;color:#111827;min-height:100vh}
+  header{background:linear-gradient(135deg,#7c2d12,#ea580c);color:#fff;padding:17px 16px}
+  header h1{font-size:20px} header p{font-size:12.5px;opacity:.88;margin-top:3px}
+  .wrap{max-width:960px;margin:0 auto;padding:14px 14px 40px}
+  .demo{font-size:12px;background:#dbeafe;color:#1e40af;padding:8px 11px;border-radius:9px;margin-bottom:12px;line-height:1.5}
+  .alert{border:1.5px solid #fed7aa;background:#fff;border-radius:16px;padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+  .alert.hot{border-color:#f87171;background:#fef2f2}.alert.done{opacity:.55}
+  .ic{font-size:30px;flex:none}
+  .body{flex:1;min-width:0}
+  .body h3{font-size:15px}
+  .body p{font-size:12.5px;color:#6b7280;margin-top:3px;line-height:1.5}
+  .days{font-size:11px;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .d-urgent{background:#fee2e2;color:#b91c1c}.d-soon{background:#fef3c7;color:#92400e}.d-ok{background:#dcfce7;color:#166534}.d-done{background:#e5e7eb;color:#4b5563}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .mini{border:none;border-radius:8px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit;background:#ffedd5;color:#9a3412;text-decoration:none;display:inline-block}
+  .mini.ok{background:#dcfce7;color:#166534}.mini.wa{background:#dcfce7;color:#166534}
+  .mini:active{transform:scale(.97)}
+  .card{background:#fff;border:1.5px solid #fed7aa;border-radius:16px;padding:16px;margin-bottom:12px}
+  .card h2{font-size:16px;color:#9a3412;margin-bottom:8px}
+  .docgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  @media(max-width:560px){.docgrid{grid-template-columns:1fr}}
+  .doc{border:1.5px solid #fed7aa;border-radius:12px;padding:12px;background:#fff7ed;display:flex;gap:9px;align-items:center}
+  .doc .de{font-size:24px}
+  .doc b{font-size:13px;display:block}
+  .doc a{font-size:11.5px;color:#c2410c;text-decoration:none;font-weight:700;display:inline-block;margin-top:5px}
+  input[type=date],input[type=text]{border:1.5px solid #d1d5db;border-radius:9px;padding:9px;font-size:13px;font-family:inherit;max-width:180px}
+  .hint{font-size:11.5px;color:#9a3412;margin-top:7px;line-height:1.5}
+  #msg{font-size:12.5px;color:#166534;font-weight:700;min-height:17px;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>⏰ ComplianceFlow</h1>
+  <p>GST / TDR / ITR deadline — WhatsApp par alert + filing status + documents share</p>
+</header>
+<div class="wrap">
+  <div class="demo" id="demoTag" style="display:none">🧪 Demo mode — data isi browser me. n8n + Sheet ke liye README dekho.</div>
+  <section class="card">
+    <h2>📅 Team ko deadline alert bhejo</h2>
+    <p style="font-size:13px;color:#57534e">Har deadline ke <b>3 din pehle</b> aur <b>1 din pehle</b> Telegram + WhatsApp par reminder jayega.</p>
+    <div class="acts" style="margin-top:10px">
+      <button class="mini" onclick="notifyTeam()">💬 Test alert bhejo</button>
+      <button class="mini ok" onclick="markAllDone()">✅ Sab complete mark karo</button>
+    </div>
+    <div id="msg"></div>
+  </section>
+
+  <h2 style="font-size:17px;margin:16px 0 9px">🗓️ Upcoming deadlines</h2>
+  <div id="alerts"></div>
+
+  <section class="card">
+    <h2>📂 Documents share (WhatsApp)</h2>
+    <div class="docgrid" id="docs"></div>
+    <p class="hint">Har document ke paas "WhatsApp par bhejo" button hai — click karte hi message with link ready ho jayega.</p>
+  </section>
+</div>
+<script>
+"use strict";
+/* ============ CONFIG ============ */
+var API_URL = "PASTE_N8N_COMPLIANCE_WEBHOOK_URL";
+var MY_WA = "918829924189";
+var DEMO = API_URL.indexOf("PASTE_") === 0;
+if(DEMO) document.getElementById("demoTag").style.display="block";
+/* ============================== */
+
+var DEFAULTS = [
+  {id:"gstr1", name:"GSTR-1", desc:" outward supplies return", day:11, icon:"🧾", doc:" GST Report"},
+  {id:"gstr3b", name:"GSTR-3B", desc:" monthly summary return", day:20, icon:"📊", doc:" GST Report"},
+  {id:"tds", name:"TDS payment", desc:" tax deduction deposit", day:7, icon:"🏦", doc:" Bank statement"},
+  {id:"tdsr", name:"TDS return (24Q/26Q)", desc:" quarterly return filing", day:31, icon:"📁", doc:" TDS certificate"},
+  {id:"itr", name:"ITR filing", desc:" income tax return", day:31, icon:"📄", doc:" Sales invoice"}
+];
+var state={};
+function loadState(){ try{ state=JSON.parse(localStorage.getItem("cf_state")||"{}"); }catch(e){} }
+function saveState(){ try{ localStorage.setItem("cf_state",JSON.stringify(state)); }catch(e){} }
+function nextDate(day){
+  var now=new Date(), y=now.getFullYear(), m=now.getMonth();
+  var d=new Date(y,m,day);
+  if(d<now){ m++; d=new Date(y,m,day); }
+  return d;
+}
+function fmt(d){ return d.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}); }
+function render(){
+  var html="";
+  DEFAULTS.forEach(function(x){
+    var d=nextDate(x.day), days=Math.ceil((d-new Date())/86400000);
+    var st=state[x.id]||"pending";
+    var cls=st==="done"?"d-done":days<=1?"d-urgent":days<=3?"d-soon":"d-ok";
+    var label=st==="done"?"✅ Complete":days<=0?"⚠️ Due aaj":days<=3?"🔔 "+days+" din bache":days+" din bache";
+    html+='<div class="alert '+(st==="done"?"done":days<=1?"hot":"")+'"><div class="ic">'+x.icon+'</div><div class="body">'+
+      '<h3>'+x.name+' <span style="font-size:11px;color:#9a3412">'+x.desc+'</span></h3>'+
+      '<p>Due: <b>'+fmt(d)+'</b> (har mahine ki '+x.day+' tarikh)</p>'+
+      '<div class="acts"><button class="mini wa" onclick="shareDeadline(\''+x.id+'\')">💬 WhatsApp par bhejo</button>'+
+      (st==="done"?'<button class="mini" onclick="unmark(\''+x.id+'\')">↩ Undo</button>':'<button class="mini ok" onclick="markDone(\''+x.id+'\')">✓ Complete</button>')+'</div></div>'+
+      '<span class="days '+cls+'">'+label+'</span></div>';
+  });
+  document.getElementById("alerts").innerHTML=html;
+  var docs=[
+    {n:"Bank statement",e:"🏦",u:"https://Psagar89.github.io/accounts-automation/bank-statement.html"},
+    {n:"Sales invoice",e:"📄",u:"https://Psagar89.github.io/accounts-automation/"},
+    {n:"GST Report",e:"🧾",u:"https://github.com/IamRamgarhia/Free-GST-Billing-Software/releases/latest"},
+    {n:"Expense bill",e:"🧾",u:"https://psempirestudio.vercel.app/#work"}
+  ];
+  document.getElementById("docs").innerHTML=docs.map(function(d){
+    return '<div class="doc"><div class="de">'+d.e+'</div><div><b>'+d.n+'</b><br><a href="'+d.u+'" target="_blank">Link kholo ↗</a><br><a href="https://wa.me/?text='+encodeURIComponent("📎 "+d.n+" — "+d.u)+'" target="_blank">💬 WhatsApp par bhejo</a></div></div>';
+  }).join("");
+}
+function find(id){ return DEFAULTS.filter(function(x){return x.id===id;})[0]; }
+function shareDeadline(id){
+  var x=find(id), d=nextDate(x.day);
+  var msg="⏰ "+x.name+" due "+fmt(d)+" — filing complete karwa dijiye. "+x.doc+" agar chahiye to bhej dunga.";
+  window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
+}
+function markDone(id){ state[id]="done"; saveState(); render(); document.getElementById("msg").textContent="✅ "+find(id).name+" complete mark hua."; }
+function unmark(id){ state[id]="pending"; saveState(); render(); }
+function markAllDone(){ DEFAULTS.forEach(function(x){state[x.id]="done";}); saveState(); render(); document.getElementById("msg").textContent="✅ Sab deadlines complete mark ho gayi."; }
+function notifyTeam(){
+  var list=DEFAULTS.filter(function(x){return (state[x.id]||"pending")!=="done";}).map(function(x){return "• "+x.name+" — "+fmt(nextDate(x.day));}).join("\n");
+  var msg="⏰ Pending compliance deadlines:\n"+list;
+  window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
+  if(DEMO){ document.getElementById("msg").textContent="✅ WhatsApp message ready (demo mode)."; return; }
+  fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"deadline",pending:list})})
+    .then(function(){document.getElementById("msg").textContent="✅ Team ko Telegram + WhatsApp alert bhej diya.";})
+    .catch(function(){document.getElementById("msg").textContent="⚠️ App se bheja gaya, n8n webhook fail.";});
+}
+loadState(); render();
+</script>
+</body>
+</html>

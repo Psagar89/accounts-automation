@@ -1,0 +1,110 @@
+{
+  "name": "ComplianceFlow - Document Share Request",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "doc-share",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f1111111-1111-4111-8111-111111111111",
+      "name": "1. Share Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "f1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json || {};\nconst doc = String(b.doc || 'Document');\nconst url = String(b.url || '');\nif (!url) throw new Error('Document link chahiye');\nreturn [{ json: { doc, url, text: `📎 ${doc} — ${url}` } }];"
+      },
+      "id": "f2222222-2222-4222-8222-222222222222",
+      "name": "2. Build Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "f3333333-3333-4333-8333-333333333333",
+      "name": "3. Telegram Share",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        700,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ok:true, text:$json.text}) }}",
+        "options": {}
+      },
+      "id": "f4444444-4444-4444-8444-444444444444",
+      "name": "4. Reply OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        930,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Share Webhook": {
+      "main": [
+        [
+          {
+            "node": "2. Build Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Build Message": {
+      "main": [
+        [
+          {
+            "node": "3. Telegram Share",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Telegram Share": {
+      "main": [
+        [
+          {
+            "node": "4. Reply OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,4 +1,7 @@
-# 📄 InvoiceFlow — Invoice + Auto Reminders (Module 1)
+# 📄 InvoiceFlow — Accounting Automation (Modules 1–3)
+
+**Modules:** 1️⃣ Invoice + auto reminders · 2️⃣ Bank statement parser · 3️⃣ GST/TDR/ITR deadline + document sharing
+(4️⃣ AI query agent — agla step)
 
 Standalone web app + n8n automation. Invoice banao → Google Sheet me save →
 client/team ko **Telegram + WhatsApp** par auto reminders (due se 3 din pehle, due din, 3 din baad).
@@ -14,6 +17,11 @@ client/team ko **Telegram + WhatsApp** par auto reminders (due se 3 din pehle, d
 | `n8n-workflow-invoice.json` | Webhook → Validate → Sheet → Team notify → Reply |
 | `n8n-workflow-reminders.json` | Roz 9 AM → Sheet read → due filter → Telegram + WhatsApp |
 | `n8n-workflow-paid.json` | Mark Paid → Sheet update → notify |
+| `bank-statement.html` | **Module 2:** statement parse → categories → duplicates → monthly summary |
+| `n8n-workflow-bank.json` | Module 2: webhook → parse → Google Sheet → Telegram |
+| `compliance.html` | **Module 3:** deadline tracker + filing status + WhatsApp document share |
+| `n8n-workflow-compliance.json` | Module 3: roz 8 AM → deadline check → Telegram + WhatsApp alerts |
+| `n8n-workflow-docshare.json` | Module 3: document share request → Telegram |
 
 ## 🔄 Flow
 
@@ -109,3 +117,46 @@ Chhoti firms/coaching/shops ko pitch:
 | WhatsApp 400 error | Phone Number ID + template name/approval check karo; pehle Telegram chalte rehne do |
 | reminder baar-baar aata hai | Sheet me `reminderStage` column values check karo |
 | purana URL kaam na kare | Workflow inactive par Test URL chalta hai — Active karke Production URL lo |
+
+---
+
+## 🏦 Module 2 — Bank Statement Parser
+
+Live app: `bank-statement.html` · Workflow: `n8n-workflow-bank.json`
+
+- CSV paste/upload (comma ya tab): **Date, Description, Debit, Credit** (+ balance column optional)
+- Auto-category: Salary/Interest/Refund → income; Rent, Grocery, Utilities, Fuel, Food, Transport, EMI, Health, Office… → expense
+- **Duplicate detector**: same date + amount + description = DUP (summary me skip)
+- Monthly summary: income / expense / net + category bar chart
+- **Google Sheet** columns: `date | description | category | type | amount | batch`
+- n8n webhook: `bank-statement` → validate → Sheet → Telegram summary
+
+Sheet headers (exact): `date | description | category | type | amount | batch`.
+
+## ⏰ Module 3 — Compliance Deadline + Document Sharing
+
+Live app: `compliance.html` · Workflows: `n8n-workflow-compliance.json`, `n8n-workflow-docshare.json`
+
+- Deadlines (har mahine): **GSTR-1 (11th), GSTR-3B (20th), TDS payment (7th), TDS return (31st), ITR (31st)**
+- Table par countdown badge: 🔴 due aaj/1 din · 🟡 3 din · 🟢 safe · ✅ Complete
+- **Complete / Undo** toggle (browser me save) — n8n se WhatsApp/Telegram message bhi bhej sakte ho
+- Documents: **Bank statement, Sales invoice, GST report, Expense bill** — har ek ke paas "WhatsApp par bhejo" button
+- n8n roz **8 AM** par check: 3 din pehle, 1 din pehle, due din → Telegram (turant) + WhatsApp template (approval ke baad)
+- WhatsApp template `deadline_alert` banana padega: `{{1}} due {{2}} — {{3}}`
+
+> Test ke dauran ek bug mila tha: due din subah 8 AM par deadline agle mahine me chali jati thi —
+> `now.setHours(0,0,0,0)` se fix kiya, ab TODAY alert sahi aata hai ✅
+
+## 🧪 Test report
+
+`node test_accounts.js` → **11/11 PASS** (Module 1)
+`node test_modules23.js` → **18/18 PASS** (Module 2 + 3): CSV parse, categories, dup detect,
+month summary, deadline stage detection (3 din / 1 din / aaj / normal din), dual channel fan-out.
+
+## 📌 Sab modules ke live links
+
+| Module | Live |
+|--------|------|
+| 1 — InvoiceFlow | https://Psagar89.github.io/accounts-automation/ |
+| 2 — Bank parser | https://Psagar89.github.io/accounts-automation/bank-statement.html |
+| 3 — Compliance | https://Psagar89.github.io/accounts-automation/compliance.html |

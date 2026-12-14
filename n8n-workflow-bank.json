@@ -1,0 +1,162 @@
+{
+  "name": "StatementFlow - Bank Parser Inbox",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bank-statement",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d1111111-1111-4111-8111-111111111111",
+      "name": "1. Statement Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "d1111111-1111-4111-8111-111111111111"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().json.body || $input.first().json || {};\nconst txs = Array.isArray(b.transactions) ? b.transactions : [];\nif (!txs.length) throw new Error('Koi transaction nahi');\nconst rows = txs.map((t, i) => ({\n  date: t.date, description: t.desc, category: t.cat,\n  type: t.isCredit ? 'INCOME' : 'EXPENSE', amount: +t.amount || 0,\n  batch: 'BATCH-' + Date.now().toString().slice(-6)\n}));\nconst months = {};\ntxs.forEach(t => {\n  const p = String(t.date||'').split(/[\\/\\-]/);\n  const key = p.length >= 3 ? `${p[2]}-${p[1]}` : 'unknown';\n  months[key] = months[key] || { income: 0, expense: 0 };\n  months[key][t.isCredit ? 'income' : 'expense'] += (+t.amount || 0);\n});\nreturn [{ json: { rows, summary: { income: +b.income || 0, expense: +b.expense || 0, duplicates: +b.duplicates || 0, months }, count: rows.length } }];"
+      },
+      "id": "d2222222-2222-4222-8222-222222222222",
+      "name": "2. Parse & Categorize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "id",
+          "value": "0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "date": "={{ $json.date }}",
+            "description": "={{ $json.description }}",
+            "category": "={{ $json.category }}",
+            "type": "={{ $json.type }}",
+            "amount": "={{ $json.amount }}",
+            "batch": "={{ $json.batch }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "d3333333-3333-4333-8333-333333333333",
+      "name": "3. Save Rows to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        700,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "🏦 Statement parsed\nRows: {{ $json.count }} | Income: Rs.{{ $json.summary.income }} | Expense: Rs.{{ $json.summary.expense }}\nDuplicates skipped: {{ $json.summary.duplicates }}",
+        "additionalFields": {}
+      },
+      "id": "d4444444-4444-4444-8444-444444444444",
+      "name": "4. Notify Team",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        930,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ok:true, count:$json.count, summary:$json.summary}) }}",
+        "options": {}
+      },
+      "id": "d5555555-5555-4555-8555-555555555555",
+      "name": "5. Reply OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "1. Statement Webhook": {
+      "main": [
+        [
+          {
+            "node": "2. Parse & Categorize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Parse & Categorize": {
+      "main": [
+        [
+          {
+            "node": "3. Save Rows to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Save Rows to Sheet": {
+      "main": [
+        [
+          {
+            "node": "4. Notify Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Notify Team": {
+      "main": [
+        [
+          {
+            "node": "5. Reply OK",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
